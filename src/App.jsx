@@ -21,6 +21,10 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [authMode, setAuthMode] = useState('login')
+const [newPassword, setNewPassword] = useState('')
+const [confirmPassword, setConfirmPassword] = useState('')
+const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [tab, setTab] = useState('overview')
   const [deliveries, setDeliveries] = useState([])
@@ -35,6 +39,9 @@ export default function App() {
       else setLoading(false)
     })
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+if (_event === 'PASSWORD_RECOVERY') {
+  setAuthMode('reset')
+}
       setSession(nextSession)
       if (nextSession) loadProfile(nextSession.user.id)
       else { setProfile(null); setDeliveries([]); setMotoboys([]); setLoading(false) }
@@ -73,6 +80,50 @@ export default function App() {
     if (e) setError('Não foi possível entrar. Confira e-mail e senha.')
   }
 
+async function sendPasswordReset(event) {
+  event.preventDefault()
+  setError('')
+  setNotice('')
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin
+  })
+
+  if (error) {
+    setError(error.message)
+  } else {
+    setNotice('Enviamos um link de recuperação para seu e-mail.')
+  }
+}
+
+async function updatePassword(event) {
+  event.preventDefault()
+  setError('')
+  setNotice('')
+
+  if (newPassword.length < 8) {
+    setError('A senha precisa ter pelo menos 8 caracteres.')
+    return
+  }
+
+  if (newPassword !== confirmPassword) {
+    setError('As senhas não são iguais.')
+    return
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword
+  })
+
+  if (error) {
+    setError(error.message)
+  } else {
+    setNotice('Senha alterada com sucesso!')
+    setNewPassword('')
+    setConfirmPassword('')
+    setAuthMode('login')
+  }
+}
   async function signOut() { await supabase.auth.signOut() }
 
   async function riderAction(fn, id) {
@@ -84,25 +135,66 @@ export default function App() {
 
   if (!isSupabaseConfigured) return <SetupScreen />
   if (loading) return <div className="center-screen"><div className="spinner"/><p>Carregando Dilza Ramos Delivery...</p></div>
-  if (!session) return <main className="login-shell">
+ 
+if (!session || authMode !== 'login') return (
+  <main className="login-shell">
     <section className="login-card">
       <div className="brand-mark"><Store size={25}/></div>
       <div className="brand-name">DILZA RAMOS</div>
       <div className="brand-sub">STUDIO CRIATIVO & PRESENTES</div>
       <div className="login-divider"/>
       <h1>Delivery</h1>
-      <p className="muted">Acesse seu espaço de entregas</p>
-      <form onSubmit={signIn}>
-        <label>E-mail</label>
-        <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="seuemail@exemplo.com" required/>
-        <label>Senha</label>
-        <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Sua senha" required/>
-        <button className="primary full">Entrar</button>
-      </form>
+
+      {authMode === 'login' && (
+        <>
+          <p className="muted">Acesse seu espaço de entregas</p>
+          <form onSubmit={signIn}>
+            <label>E-mail</label>
+            <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="seuemail@exemplo.com" required/>
+            <label>Senha</label>
+            <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Sua senha" required/>
+            <button className="primary full">Entrar</button>
+          </form>
+          <button type="button" className="tiny" onClick={()=>{setAuthMode('forgot');setError('');setNotice('')}}>
+            Esqueci minha senha
+          </button>
+        </>
+      )}
+
+      {authMode === 'forgot' && (
+        <>
+          <p className="muted">Informe seu e-mail para receber o link de recuperação.</p>
+          <form onSubmit={sendPasswordReset}>
+            <label>E-mail</label>
+            <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="seuemail@exemplo.com" required/>
+            <button className="primary full">Enviar link de recuperação</button>
+          </form>
+          <button type="button" className="tiny" onClick={()=>{setAuthMode('login');setError('');setNotice('')}}>
+            Voltar ao login
+          </button>
+        </>
+      )}
+
+      {authMode === 'reset' && (
+        <>
+          <p className="muted">Cadastre sua nova senha.</p>
+          <form onSubmit={updatePassword}>
+            <label>Nova senha</label>
+            <input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Mínimo 8 caracteres" required/>
+            <label>Confirmar nova senha</label>
+            <input type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Repita a senha" required/>
+            <button className="primary full">Salvar nova senha</button>
+          </form>
+        </>
+      )}
+
       {error && <p className="error"><AlertCircle size={16}/>{error}</p>}
+      {notice && <p className="tiny">{notice}</p>}
       <p className="tiny">Acesso individual para loja e entregadores.</p>
     </section>
   </main>
+)
+
 
   return <div className="app-shell">
     <aside className="sidebar">
