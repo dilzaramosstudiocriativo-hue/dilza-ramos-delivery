@@ -210,7 +210,8 @@ if (!session || authMode !== 'login') return (
       <header className="topbar"><div><span className="eyebrow">PAINEL {profile.role==='admin'?'DA LOJA':'DO ENTREGADOR'}</span><h1>{profile.role==='admin'?'Visão geral':'Minhas entregas'}</h1></div><div className="user-pill"><span className="avatar">{(profile.full_name||'U').charAt(0)}</span><div><b>{profile.full_name}</b><small>{profile.role==='admin'?'Administrador':'Motoboy'}</small></div><button className="icon-btn" title="Sair" onClick={signOut}><LogOut size={18}/></button></div></header>
       {error && <div className="alert"><AlertCircle size={17}/>{error}</div>}
       <div className="toolbar"><span>Atualizado ao consultar o banco de dados</span><button className="secondary" onClick={()=>loadData()}><RefreshCw size={16}/> Atualizar</button></div>
-      {tab==='overview' && <><section className="stats">
+      {tab==='overview' && (<>
+<section className="stats">
         <Stat icon={<Package/>} label="Total de entregas" value={deliveries.length}/>
         <Stat icon={<Clock3/>} label="Aguardando" value={deliveries.filter(d=>['pending','offered'].includes(d.status)).length}/>
         <Stat icon={<Truck/>} label="Em rota" value={deliveries.filter(d=>d.status==='in_route').length}/>
