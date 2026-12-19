@@ -30,6 +30,13 @@ const [notice, setNotice] = useState('')
   const [deliveries, setDeliveries] = useState([])
   const [motoboys, setMotoboys] = useState([])
   const [busy, setBusy] = useState(false)
+  const [editingMotoboy, setEditingMotoboy] = useState(null)
+const [riderForm, setRiderForm] = useState({
+  full_name: '',
+  phone: '',
+  active: true
+})
+const [savingRider, setSavingRider] = useState(false)
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return }
@@ -126,6 +133,40 @@ async function updatePassword(event) {
 }
   async function signOut() { await supabase.auth.signOut() }
 
+async function saveMotoboy(event) {
+  event.preventDefault()
+
+  if (!editingMotoboy) return
+
+  const name = riderForm.full_name.trim()
+
+  if (!name) {
+    setError('Informe o nome do motoboy.')
+    return
+  }
+
+  setSavingRider(true)
+  setError('')
+
+  const { error: saveError } = await supabase
+    .from('profiles')
+    .update({
+      full_name: name,
+      phone: riderForm.phone.trim() || null,
+      active: riderForm.active
+    })
+    .eq('id', editingMotoboy.user_id)
+
+  if (saveError) {
+    setError('Erro ao salvar: ' + saveError.message)
+  } else {
+    setNotice('Motoboy atualizado com sucesso!')
+    setEditingMotoboy(null)
+    await loadData()
+  }
+
+  setSavingRider(false)
+}
   async function riderAction(fn, id) {
     setError('')
     const { error: e } = await supabase.rpc(fn, { p_delivery_id: id })
@@ -218,7 +259,93 @@ if (!session || authMode !== 'login') return (
         <Stat icon={<CheckCircle2/>} label="Concluídas" value={deliveries.filter(d=>d.status==='delivered').length}/>
       </section><section className="panel"><div className="panel-head"><div><h2>Entregas recentes</h2><p>Movimentação mais recente da operação</p></div><button className="secondary" onClick={()=>setTab('deliveries')}>Ver todas</button></div><DeliveryList deliveries={deliveries.slice(0,5)} admin={profile.role==='admin'} action={riderAction}/></section></>}
       {tab==='deliveries' && <section className="panel"><div className="panel-head"><div><h2>{profile.role==='admin'?'Todas as entregas':'Minhas entregas'}</h2><p>Entregas disponíveis conforme suas permissões</p></div></div><DeliveryList deliveries={deliveries} admin={profile.role==='admin'} action={riderAction}/></section>}
-      {tab==='riders' && profile.role==='admin' && <section className="panel"><div className="panel-head"><div><h2>Equipe de motoboys</h2><p>Entregadores cadastrados</p></div></div>{motoboys.length ? motoboys.map(r=><div className="rider-row" key={r.id}><div className="rider-avatar"><Bike/></div><div><b>{r.profiles?.full_name||'Motoboy'}</b><small>{r.vehicle||'Veículo não informado'} {r.plate?`• ${r.plate}`:''}</small></div><span className="status status-green">{r.profiles?.active?'Ativo':'Inativo'}</span></div>) : <Empty text="Nenhum motoboy encontrado."/ >}</section>}
+      {tab==='riders' && profile.role==='admin' && (
+  <section className="panel">
+    <div className="panel-head">
+      <div>
+        <h2>Equipe de motoboys</h2>
+        <p>Gerencie os entregadores cadastrados</p>
+      </div>
+    </div>
+
+    {motoboys.length ? motoboys.map(r => (
+      <div className="rider-row" key={r.id}>
+        <div className="rider-avatar"><Bike/></div>
+
+        <div>
+          <b>{r.profiles?.full_name || 'Motoboy'}</b>
+          <small>{r.profiles?.phone || 'Telefone não informado'}</small>
+        </div>
+
+        <span className={`status ${r.profiles?.active ? 'status-green' : 'status-purple'}`}>
+          {r.profiles?.active ? 'Ativo' : 'Inativo'}
+        </span>
+
+        <button
+          className="secondary small"
+          onClick={() => {
+            setEditingMotoboy(r)
+            setRiderForm({
+              full_name: r.profiles?.full_name || '',
+              phone: r.profiles?.phone || '',
+              active: r.profiles?.active ?? true
+            })
+            setError('')
+            setNotice('')
+          }}
+        >
+          Editar
+        </button>
+      </div>
+    )) : <Empty text="Nenhum motoboy encontrado." />}
+
+    {editingMotoboy && (
+      <form className="panel" onSubmit={saveMotoboy}>
+        <div className="panel-head">
+          <h2>Editar motoboy</h2>
+        </div>
+
+        <label>Nome completo</label>
+        <input
+          type="text"
+          value={riderForm.full_name}
+          onChange={e => setRiderForm({...riderForm, full_name:e.target.value})}
+          required
+        />
+
+        <label>Telefone</label>
+        <input
+          type="tel"
+          value={riderForm.phone}
+          onChange={e => setRiderForm({...riderForm, phone:e.target.value})}
+          placeholder="Digite o telefone"
+        />
+
+        <label>
+          <input
+            type="checkbox"
+            checked={riderForm.active}
+            onChange={e => setRiderForm({...riderForm, active:e.target.checked})}
+          />
+          Motoboy ativo
+        </label>
+
+        <button className="primary" type="submit" disabled={savingRider}>
+          {savingRider ? 'Salvando...' : 'Salvar alterações'}
+        </button>
+
+        <button
+          className="secondary"
+          type="button"
+          onClick={() => setEditingMotoboy(null)}
+        >
+          Cancelar
+        </button>
+      </form>
+    )}
+  </section>
+)}
+
       {tab==='history' && <section className="panel"><div className="panel-head"><div><h2>Histórico</h2><p>Eventos registrados nas entregas</p></div></div><Empty text="O histórico será exibido aqui conforme os eventos forem registrados."/></section>}
       <footer>© {new Date().getFullYear()} Dilza Ramos Studio Criativo & Presentes</footer>
     </main>
